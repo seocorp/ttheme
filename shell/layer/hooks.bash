@@ -246,7 +246,7 @@ __tt_line_init() {
   fi
   __tt_wake_due
   __tt_notes
-  [[ -z $TTHEME_TYPED ]] || __tt_typed
+  [[ -z $TTHEME_TYPED ]] || (( TTHEME_HANDED )) || __tt_typed
 }
 
 __tt_told() {

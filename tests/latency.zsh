@@ -16,6 +16,8 @@ typeset -gA ASKED=() SHOWN=()
 typeset -gF LATE=0
 typeset -gi APART=0
 typeset -ga TRAILS=()
+typeset -g FIRST=""
+typeset -gi MUTE=0
 typeset -ga LATER=()
 typeset -ga METRICS=(first_prompt first_command command input)
 typeset -gA LIMIT=(first_prompt 50 first_command 150 command 10 input 20)
@@ -124,8 +126,10 @@ answer() {
       \[\?996n*) out+=($'\e[?997;1n') ;;
       \[16t*) out+=($'\e[6;16;8t') ;;
       \[\?1004h*) trails=$TRAILS[1]; (( ${#TRAILS} < 2 )) || shift TRAILS ;;
+      \[\?2004h*) [[ -z $FIRST ]] || zpty -w -n sh "$FIRST"; FIRST="" ;;
     esac
   done
+  (( ! MUTE )) || return 0
   (( $#out )) || [[ $trails == <-> ]] || return 0
   if (( LATE )); then
     LATER+=($(( EPOCHREALTIME + LATE )) "${(j::)out}")
@@ -491,10 +495,9 @@ slow() {
   start $name 'echo SLOW'
   upto '(( ASKED[$name] ))' 2 $name || { fail "$name: the layer asked the terminal nothing, so nothing was tested"; return 1 }
   upto false 0.1 $name || :
-  zpty -w -n sh $'LY_$((7*7)) \'two  words\'\recho NEX'
+  FIRST=$'T_$((8*8))\r'
+  zpty -w -n sh $'LY_$((7*7)) \'two  words\'; : '${(l:3000::x:)}$'\recho NEX'
   upto '[[ $BUF == *"SLOWLY_49 two  words"* ]]' 3 $name || { fail "$name: a line typed while a slow .${TAB}rc ran lost its order"; return 1 }
-  upto 'prompts && (( REPLY >= 2 ))' 3 $name || :
-  zpty -w -n sh $'T_$((8*8))\r'
   upto '[[ $BUF == *NEXT_64* ]]' 3 $name || { fail "$name: the line begun behind a whole one typed ahead lost its start"; return 1 }
   stop
 }
@@ -511,6 +514,17 @@ late() {
   step $'echo AFTER_$((5*5))\r' $name
   [[ $BUF == *AFTER_25* && $BUF != *(command not found|no such file or directory)* ]] ||
     { fail "$name: an answer the terminal sent after the layer stopped waiting reached the command line"; return 1 }
+  stop
+}
+
+mute() {
+  local name=$1 REPLY
+  home $name off
+  MUTE=1
+  start $name
+  upto '[[ $BUF == *TYPED_42* ]] && prompts && (( REPLY >= 2 ))' 5 $name ||
+    { MUTE=0; fail "$name: a command typed while the shell asked a terminal that never answers was lost"; return 1 }
+  MUTE=0
   stop
 }
 
@@ -721,6 +735,7 @@ part() {
       ;;
     late)
       late late
+      mute mute
       ;;
     apart)
       apart apart

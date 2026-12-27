@@ -215,8 +215,9 @@ __tt_bg_hide() { :; }
 __tt_pv_bg_save() { :; }
 
 __tt_kept TTHEME_TYPED TTHEME_OWED
-declare -gi TTHEME_RAW=0 TTHEME_ARMED=0
-declare -g TTHEME_REPLAY='\[\e[5n\e^\]\n\[\e\\\]' TTHEME_AHEAD=''
+__tt_kept -i TTHEME_HANDED=0
+declare -gi TTHEME_RAW=0
+declare -g TTHEME_AHEAD=''
 
 __tt_b64() {
   local t=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/ out='' i n
@@ -252,7 +253,7 @@ __tt_char() {
   [[ -n $REPLY ]]
 }
 
-__tt_pending() { { read -r -t 0 < /dev/tty; } 2> /dev/null; }
+__tt_pending() { (( TTHEME_HANDED )) || { read -r -t 0 < /dev/tty; } 2> /dev/null; }
 
 __tt_waiting() {
   local part='' half=$'\e(\\[[0-?]*[ -/]*|[]P_^X][^\a\e]*\e?)?$'
@@ -343,27 +344,47 @@ __tt_late() {
 
 __tt_quiet() { :; }
 
+__tt_press() {
+  local tty map _
+  local -i ret naps=5000
+  { exec {tty}<> /dev/ptmx; } 2> /dev/null || return 1
+  for map in emacs-standard vi-insert; do
+    bind -m "$map" '"\200": "\e[0;7n\e[0n"'
+    bind -m "$map" '"\e[0;7n": accept-line'
+  done 2> /dev/null
+  printf '\200' >& "$tty"
+  until read -r -t 0 -u "$tty" || (( ! naps-- )); do __tt_nap 0.0001; done
+  IFS= read -r -e -t 1 -u "$tty" _ 2> /dev/null
+  ret=$?
+  exec {tty}>&-
+  for map in emacs-standard vi-insert; do
+    bind -m "$map" -r '\200'
+    bind -m "$map" -r '\e[0;7n'
+  done 2> /dev/null
+  return $ret
+}
+
 __tt_typed() {
-  local heard='' REPLY
-  if [[ ${1-} != now ]]; then
-    __tt_waiting < /dev/tty
-    __tt_sift "$heard"
-    [[ $REPLY != *$'\e[0n'* ]] || TTHEME_ARMED=0
-  fi
+  local REPLY lines rest last
   TTHEME_AHEAD=$TTHEME_TYPED TTHEME_TYPED=''
   if [[ $TTHEME_AHEAD == *[[:cntrl:]]* ]]; then
-    __tt_spelled "$TTHEME_AHEAD"
-    __tt_bind_text '\e[0n' '\e[0;5n'"$REPLY"
-    __tt_bind '\e[0;5n' __tt_replayed
+    rest=${TTHEME_AHEAD##*[$'\r\n']}
+    lines=${TTHEME_AHEAD%"$rest"}
+    last=${lines%?}
+    [[ -n $rest || ${last##*[$'\r\n']} == *[[:cntrl:]]* ]] || rest=${lines: -1} lines=$last
+    __tt_spelled "$lines"
+    lines=${REPLY:+$REPLY'\e[0;6n'}
+    __tt_spelled "$rest"
+    __tt_bind_text '\e[0n' '\e[0;5n'"$lines$REPLY"
+    __tt_bind '\e[0;5n' "__tt_replayed '${lines:+1}'"
+    __tt_bind '\e[0;6n' '__tt_event __tt_handed'
   else
     __tt_bind '\e[0n' "__tt_inserted '${1-}'"
   fi
-  if [[ ${1-} == now ]]; then
-    printf '\e[5n'
-  elif (( ! TTHEME_ARMED )); then
-    PS1=$TTHEME_REPLAY${PS1-} TTHEME_ARMED=1
-  fi
+  [[ ${1-} != now ]] && __tt_press || printf '\e[5n'
 }
+
+__tt_handed() { TTHEME_HANDED=0; }
 
 __tt_spelled() {
   [[ ${LC_ALL-} == C ]] || { __tt_bytewise __tt_spelled "$@"; return $?; }
@@ -388,16 +409,15 @@ __tt_inserted() {
 }
 
 __tt_replayed() {
-  TTHEME_AHEAD='' TTHEME_ARMED=0
-  PS1=${PS1//"$TTHEME_REPLAY"}
+  TTHEME_HANDED=${1:-0} TTHEME_AHEAD=''
   __tt_bind_text '\e[0n' ''
   __tt_notes
 }
 
 __tt_unreplay() {
-  PS1=${PS1//"$TTHEME_REPLAY"}
+  (( status != 130 || TTHEME_RAN )) || TTHEME_HANDED=0 TTHEME_AHEAD=''
   [[ -n $TTHEME_AHEAD ]] || return 0
-  if (( TTHEME_RAN )); then TTHEME_ARMED=0; else TTHEME_AHEAD+=$'\n'; fi
+  (( TTHEME_RAN )) || TTHEME_AHEAD+=$'\n'
   TTHEME_TYPED=$TTHEME_AHEAD$TTHEME_TYPED TTHEME_AHEAD=''
 }
 
