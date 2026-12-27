@@ -520,6 +520,7 @@ late() {
 mute() {
   local name=$1 REPLY
   home $name off
+  print 'set convert-meta on' > $WORK/$name/.inputrc
   MUTE=1
   start $name
   upto '[[ $BUF == *TYPED_42* ]] && prompts && (( REPLY >= 2 ))' 5 $name ||

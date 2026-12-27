@@ -345,11 +345,11 @@ __tt_late() {
 __tt_quiet() { :; }
 
 __tt_press() {
-  local tty map _
+  local tty map key _
   local -i ret naps=5000
   { exec {tty}<> /dev/ptmx; } 2> /dev/null || return 1
   for map in emacs-standard vi-insert; do
-    bind -m "$map" '"\200": "\e[0;7n\e[0n"'
+    for key in '\200' '\e\C-@'; do bind -m "$map" "\"$key\": \"\\e[0;7n\\e[0n\""; done
     bind -m "$map" '"\e[0;7n": accept-line'
   done 2> /dev/null
   printf '\200' >& "$tty"
@@ -358,8 +358,7 @@ __tt_press() {
   ret=$?
   exec {tty}>&-
   for map in emacs-standard vi-insert; do
-    bind -m "$map" -r '\200'
-    bind -m "$map" -r '\e[0;7n'
+    for key in '\200' '\e\C-@' '\e[0;7n'; do bind -m "$map" -r "$key"; done
   done 2> /dev/null
   return $ret
 }
@@ -381,7 +380,11 @@ __tt_typed() {
   else
     __tt_bind '\e[0n' "__tt_inserted '${1-}'"
   fi
-  [[ ${1-} != now ]] && __tt_press || printf '\e[5n'
+  if [[ ${1-} != now ]]; then
+    ! __tt_press || return 0
+    ! __tt_carries || { __tt_carry "$TTHEME_OPENING"$'\e[5n'; return 0; }
+  fi
+  printf '\e[5n'
 }
 
 __tt_handed() { TTHEME_HANDED=0; }

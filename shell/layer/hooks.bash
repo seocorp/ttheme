@@ -16,19 +16,23 @@ __tt_sync() { ! __tt_worn_shown || __tt_reload; }
 
 __tt_carries() { __tt_editing && shopt -q promptvars && [[ -z ${STY-} || -n ${TMUX-} ]]; }
 
+__tt_carry() {
+  TTHEME_LINE=$'\001'$1$'\e^\002\n\001\e\\\002'
+  unset TTHEME_DRAWN
+  [[ ${PS1-} == "$TTHEME_PS1"* ]] || PS1=$TTHEME_PS1${PS1//"$TTHEME_PS1"}
+}
+
 __tt_line_opens() {
+  local text
   if [[ -v TTHEME_DRAWN ]]; then
     [[ $TTHEME_LINE != *$'\e[?1004h'* ]] || TTHEME_REPORTING=1
     TTHEME_LINE='' TTHEME_OPENING=''
   fi
   (( ! $1 )) || TTHEME_REPORTING=0
   __tt_carries || return 0
-  TTHEME_LINE=$TTHEME_OPENING
-  (( ! TTHEME_FOCUS || TTHEME_REPORTING )) || [[ -n $TTHEME_TYPED ]] || __tt_pending || TTHEME_LINE+=$'\e[?1004h'
-  [[ -n $TTHEME_LINE ]] || return 0
-  TTHEME_LINE=$'\001'$TTHEME_LINE$'\e^\002\n\001\e\\\002'
-  unset TTHEME_DRAWN
-  [[ ${PS1-} == "$TTHEME_PS1"* ]] || PS1=$TTHEME_PS1${PS1//"$TTHEME_PS1"}
+  text=$TTHEME_OPENING
+  (( ! TTHEME_FOCUS || TTHEME_REPORTING )) || [[ -n $TTHEME_TYPED ]] || __tt_pending || text+=$'\e[?1004h'
+  [[ -z $text ]] || __tt_carry "$text"
 }
 
 __tt_preexec() { printf '%s' "$TTHEME_HUSH"; }
