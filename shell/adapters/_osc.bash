@@ -157,6 +157,8 @@ __tt_ssh_wrapped() { return 1; }
 
 __tt_greet() { __tt_announce; }
 
+__tt_greeted() { :; }
+
 __tt_trap() { __tt_trap_add; }
 
 __tt_prompted() { :; }

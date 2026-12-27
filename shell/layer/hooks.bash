@@ -31,7 +31,7 @@ __tt_line_opens() {
   (( ! $1 )) || TTHEME_REPORTING=0
   __tt_carries || return 0
   text=$TTHEME_OPENING
-  (( ! TTHEME_FOCUS || TTHEME_REPORTING )) || [[ -n $TTHEME_TYPED ]] || __tt_pending || text+=$'\e[?1004h'
+  (( ! TTHEME_FOCUS || TTHEME_REPORTING )) || [[ -n $TTHEME_TYPED ]] || __tt_pending || { text+=$'\e[?1004h'; __tt_bind_front; }
   [[ -z $text ]] || __tt_carry "$text"
 }
 
@@ -209,6 +209,7 @@ __tt_focus() {
   local TTHEME_NOTING=1
   [[ -z ${TTHEME_TRACE-} ]] || __tt_mark focus.in
   TTHEME_FRONT=1
+  __tt_bind_text '\e[I' ''
   __tt_fresh
   __tt_defined ttheme || return 0
   if (( TTHEME_TMUX )); then
@@ -234,6 +235,7 @@ __tt_unmux() {
 __tt_blur() {
   [[ -z ${TTHEME_TRACE-} ]] || __tt_mark focus.out
   TTHEME_FRONT=0
+  __tt_bind_front
   __tt_blurred
 }
 
@@ -251,6 +253,7 @@ __tt_line_init() {
   __tt_wake_due
   __tt_notes
   [[ -z $TTHEME_TYPED ]] || (( TTHEME_HANDED )) || __tt_typed
+  __tt_greeted
 }
 
 __tt_told() {
@@ -295,8 +298,10 @@ __tt_bind_appearance() {
   __tt_bind '\e[?997;2n' '__tt_event __tt_appearance_heard light'
 }
 
+__tt_bind_front() { __tt_bind '\e[I' '__tt_event __tt_focus'; }
+
 __tt_bind_focus() {
   TTHEME_FOCUS=1
-  __tt_bind '\e[I' '__tt_event __tt_focus'
+  __tt_bind_front
   __tt_bind '\e[O' '__tt_event __tt_blur'
 }

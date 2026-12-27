@@ -36,29 +36,26 @@ __tt_known() { [[ -n $1 && -n ${TTHEME_LOOK[$1]-}${TTHEME_PALETTE[$1]-} ]]; }
 
 __tt_color() { [[ -t 1 && -z ${NO_COLOR-} && $TERM != dumb ]]; }
 
-__tt_announced() {
-  (( TTHEME_ANNOUNCE )) && [[ -t 1 ]] || return 1
+__tt_announce() {
+  (( TTHEME_ANNOUNCE )) && [[ -t 1 ]] || return 0
   local -a p=($TTHEME_SPEC)
-  (( ${#p[@]} >= 20 )) || return 1
-  local full name shelf fg cur sel
+  (( ${#p[@]} >= 20 )) || return 0
+  local REPLY full name shelf fg cur sel
   __tt_name_of "$TTHEME_SPEC"
-  [[ -n ${TTHEME_PALETTE[$REPLY]-} ]] || return 1
+  [[ -n ${TTHEME_PALETTE[$REPLY]-} ]] || return 0
   full=$REPLY
   __tt_label "$full"
   name=$REPLY
   __tt_shelf "$full"
   shelf=$REPLY
-  REPLY="$name  $shelf"
-  __tt_color || return 0
+  if ! __tt_color; then
+    printf '%s\n' "$name  $shelf"
+    return 0
+  fi
   fg=${p[1]#\#} cur=${p[2]#\#} sel=${p[3]#\#}
-  printf -v REPLY "\033[48;2;%d;%d;%d;38;2;%d;%d;%dm %s ${TTHEME_SGR[reset]}\n${TTHEME_SGR[reverse]}${TTHEME_SGR[bold]}\033[38;2;%d;%d;%dm %s ${TTHEME_SGR[reset]}" \
+  printf "\033[48;2;%d;%d;%d;38;2;%d;%d;%dm %s ${TTHEME_SGR[reset]}\n${TTHEME_SGR[reverse]}${TTHEME_SGR[bold]}\033[38;2;%d;%d;%dm %s ${TTHEME_SGR[reset]}\n" \
     $((16#${sel:0:2})) $((16#${sel:2:2})) $((16#${sel:4:2})) $((16#${fg:0:2})) $((16#${fg:2:2})) $((16#${fg:4:2})) "$shelf" \
     $((16#${cur:0:2})) $((16#${cur:2:2})) $((16#${cur:4:2})) "$name"
-}
-
-__tt_announce() {
-  local REPLY
-  ! __tt_announced || printf '%s\n' "$REPLY"
 }
 
 __tt_dir_rule() {

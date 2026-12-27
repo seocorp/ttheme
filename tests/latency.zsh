@@ -517,6 +517,23 @@ late() {
   stop
 }
 
+listed() {
+  local name=$1 REPLY added=$'ttheme (|\a)add *'
+  home $name off
+  print -l 'set show-all-if-ambiguous on' 'set menu-complete-display-prefix on' 'TAB: menu-complete' > $WORK/$name/.inputrc
+  TRAILS=(150)
+  start $name
+  upto '[[ $BUF == *TYPED_42* ]] && prompts && (( REPLY >= 2 ))' 5 $name || { fail "$name: no prompt within 5s"; return 1 }
+  BUF=""
+  zpty -w -n sh $'ttheme \t'
+  upto '[[ $BUF == *unpin*"bench> "* ]]' 3 $name || { fail "$name: the first Tab listed no commands"; return 1 }
+  upto false 0.1 $name || :
+  zpty -w -n sh $'\t'
+  upto '[[ ${BUF##*bench> } == ${~added} ]]' 3 $name || { fail "$name: the terminal reported its focus between two Tabs, and the second one listed the commands again"; return 1 }
+  TRAILS=()
+  stop
+}
+
 mute() {
   local name=$1 REPLY
   home $name off
@@ -745,6 +762,7 @@ part() {
       trailed trailed 150
       trailed trailed-later none 5000 150
       trailed trailed-slow 20000
+      listed listed
       ;;
     split)
       split split

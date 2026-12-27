@@ -1,13 +1,16 @@
 source "$TTHEME_CODE/adapters/_bg.bash"
 
 __tt_kept TTHEME_WEZTERM_SHOWN
-declare -g TTHEME_WEZTERM_VIEW=''
+declare -g TTHEME_WEZTERM_VIEW='' TTHEME_OPENING=$'\e]133;L\a'
+declare -gi TTHEME_WEZTERM_GREETS=0
 
-__tt_greet() {
-  local REPLY
-  __tt_carries || { __tt_announce; return 0; }
-  TTHEME_OPENING=$'\e]133;L\a'
-  ! __tt_announced || TTHEME_OPENING+=$REPLY$'\n'
+__tt_greet() { TTHEME_WEZTERM_GREETS=1; }
+
+__tt_greeted() {
+  (( TTHEME_WEZTERM_GREETS )) || return 0
+  TTHEME_WEZTERM_GREETS=0
+  printf '\e]133;L\a'
+  __tt_announce
 }
 
 __tt_keepable() { __tt_in wezterm "${TTHEME_TERMINALS[@]}"; }
