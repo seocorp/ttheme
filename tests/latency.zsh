@@ -588,10 +588,8 @@ split() {
   zpty -w -n sh $'\x13\e[O'
   upto false 0.1 $name || :
   BUF=""
-  stty cols 60 < $tty &
-  upto '[[ $(stty size < $tty) == *" 60" ]]' 2 $name || { fail "$name: the window never took its new size"; return 1 }
+  stty -drain cols 60 < $tty
   zpty -w -n sh $'\x11'
-  wait
   upto '[[ $BUF == *"bench> echo half"* ]]' 2 $name || { fail "$name: a window resized as it lost the focus never drew the line being edited again"; return 1 }
   upto false 0.2 $name || :
   [[ $BUF != *TOP_42* ]] || { fail "$name: a window resized as it lost the focus drew the first line of a longer prompt a second time"; return 1 }
