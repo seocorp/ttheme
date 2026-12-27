@@ -111,7 +111,7 @@ bun -e 'const f = "bin/ttheme.js.map"; const m = await Bun.file(f).json(); delet
 '''
 
 [tasks."bin:check"]
-description = "smoke-test the node bundle: help, non-interactive init from the packed tarball, the installed CLI copy, keep surviving an add and an upgrade, idempotency, uninstall"
+description = "smoke-test the node bundle: help, non-interactive init from the packed tarball, the installed CLI copy, keep surviving an add and an upgrade, idempotency, uninstall, and on Linux init, add, default, info and uninstall again in a bash tab on a machine without zsh"
 depends = ["build", "bin:build"]
 extends = "runtime"
 run = '''
@@ -162,7 +162,7 @@ run_init() {
 run_init
 grep -q '^: ${TTHEME_MODE:=system}$' "$tmp/.config/ttheme/config.zsh" ||
   { echo "bin:check failed: a first init --yes in Ghostty should set the mode to system"; exit 1; }
-for f in .local/share/ttheme/current/ttheme.js .local/share/ttheme/current/package.json .local/share/ttheme/current/builtin.json .local/share/ttheme/ttheme.zsh .local/share/ttheme/launch-tab.zsh .local/share/ttheme/current/ttheme.zsh .local/share/ttheme/current/preview.zsh .local/share/ttheme/shell/palettes.zsh .config/ttheme/config.zsh .local/share/ttheme/current/layer/state.zsh .local/share/ttheme/current/preview/actions.zsh .local/share/ttheme/current/adapters/_osc.zsh .local/share/ttheme/terminals/ghostty.conf .config/ghostty/config; do
+for f in .local/share/ttheme/current/ttheme.js .local/share/ttheme/current/package.json .local/share/ttheme/current/builtin.json .local/share/ttheme/ttheme.zsh .local/share/ttheme/launch-tab.zsh .local/share/ttheme/current/ttheme.zsh .local/share/ttheme/current/preview.zsh .local/share/ttheme/shell/palettes.zsh .config/ttheme/config.zsh .local/share/ttheme/current/layer/state.zsh .local/share/ttheme/current/preview/actions.zsh .local/share/ttheme/current/adapters/_osc.zsh .local/share/ttheme/ttheme.bash .local/share/ttheme/launch-tab.bash .local/share/ttheme/current/ttheme.bash .local/share/ttheme/current/preview.bash .local/share/ttheme/current/layer/state.bash .local/share/ttheme/current/preview/actions.bash .local/share/ttheme/current/adapters/_osc.bash .local/share/ttheme/terminals/ghostty.conf .config/ghostty/config; do
   [ -e "$tmp/$f" ] || { echo "bin:check failed: missing $f"; exit 1; }
 done
 layer '(( ${#TTHEME_PALETTE} == 0 ))' ||
@@ -206,6 +206,31 @@ sandboxed node "$tmp/package/bin/ttheme.js" uninstall --yes < /dev/null > /dev/n
 for f in "$tmp/.config/ttheme" "$tmp/.local/share/ttheme" "$tmp/.local/state/ttheme" "$tmp/.cache/ttheme" "$tmp/.config/ghostty/config" "$tmp/.zshrc"; do
   [ -e "$f" ] && { echo "bin:check failed: uninstall left $f behind"; exit 1; }
 done
+if [ "$(uname)" = Linux ] && bash -c '(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 501 ))'; then
+  mkdir "$tmp/bin"
+  for command in bash sh env node cat mkdir mv rm stty flock; do ln -s "$(command -v "$command")" "$tmp/bin/$command"; done
+  alone() {
+    env -i PATH="$tmp/bin" SHELL="$tmp/bin/bash" HOME="$tmp" ALACRITTY_WINDOW_ID=1 TTHEME_AUTO_UPDATE=off TTHEME_KEYS=text "$@"
+  }
+  tab() {
+    alone bash -ic "$1" 2> "$tmp/tab.err" ||
+      { echo "bin:check failed: a bash tab on a machine without zsh could not run $1"; cat "$tmp/tab.err"; exit 1; }
+  }
+  printf 'alias ll="ls -l"\n' > "$tmp/.bashrc"
+  alone node "$tmp/package/bin/ttheme.js" init --yes < /dev/null > /dev/null ||
+    { echo "bin:check failed: init on a machine without zsh"; exit 1; }
+  [ ! -e "$tmp/.zshrc" ] ||
+    { echo "bin:check failed: init wrote a .zshrc on a machine without zsh"; exit 1; }
+  tab 'ttheme add gojo-satoru && ttheme default gojo-satoru' > /dev/null
+  tab 'ttheme info' | grep -q 'bash 5' ||
+    { echo "bin:check failed: ttheme info in a bash tab did not name bash"; exit 1; }
+  tab '[[ $TTHEME_STARTUP == ttheme-project@ttheme/jujutsu-kaisen/gojo-satoru && ${#TTHEME_PALETTE[@]} == 1 ]]'
+  alone node "$tmp/.local/share/ttheme/current/ttheme.js" uninstall --yes < /dev/null > /dev/null
+  [ "$(cat "$tmp/.bashrc")" = 'alias ll="ls -l"' ] && [ ! -e "$tmp/.local/share/ttheme" ] ||
+    { echo "bin:check failed: uninstall on a machine without zsh left something behind"; exit 1; }
+else
+  echo "bin:check skipped the machine without zsh: the bash layer needs Linux and bash 5.1"
+fi
 echo "bin:check ok"
 {% endraw %}
 '''
