@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SHELL = join(import.meta.dirname, '..', 'shell')
-const SOURCED = /^source "\$TTHEME_CODE\/((?:layer|preview)\/[^"/]+\.zsh)"(?: \|\| return 1)?$/gm
+const SOURCED = /^ *source "\$TTHEME_CODE\/((?:layer|preview)\/[^"/]+\.(?:zsh|bash))"(?: \|\| return 1)?$/gm
 
 const version = spawnSync('bash', ['-c', 'echo $(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] ))'], {
   encoding: 'utf8',
@@ -20,9 +20,7 @@ export function shellText(file: string): string {
 
 export function shellFiles(): string[] {
   return [
-    'ttheme.zsh',
-    'preview.zsh',
-    'launch-tab.zsh',
+    ...['zsh', 'bash'].flatMap((shell) => [`ttheme.${shell}`, `preview.${shell}`, `launch-tab.${shell}`]),
     ...['layer', 'preview', 'adapters'].flatMap((dir) => readdirSync(join(SHELL, dir)).map((file) => join(dir, file))),
   ].map((file) => join('shell', file))
 }

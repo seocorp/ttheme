@@ -42,11 +42,11 @@ description = "apply bun lint's fixes, then bun fmt"
 run = "bun lint --fix && bun fmt"
 
 [tasks."shell:check"]
-description = "syntax-check and exercise the zsh layer, and validate the emitted Ghostty and foot files where those terminals are installed: shell/check.zsh, latency.zsh check, the fork ratchet and the Ghostty and foot files, side by side"
+description = "syntax-check and exercise the zsh and bash layers, and validate the emitted Ghostty and foot files where those terminals are installed: shell/check.zsh, shell/check.bash, latency.zsh check, the fork ratchet and the Ghostty and foot files, side by side"
 depends = ["shell:layer", "shell:latency", "forks", "shell:ghostty", "shell:foot"]
 
 [tasks."shell:layer"]
-description = "syntax-check every file of the zsh layer and run shell/check.zsh on a layer assembled in a temp dir"
+description = "syntax-check every file of the zsh layer and shell/entry.bash, the one file any bash reads, run shell/check.zsh on a layer assembled in a temp dir, then shell/check.bash, which syntax-checks the bash layer, asks it what it asks the zsh one and wants the same answers, on Linux with bash 5.1 or newer"
 hide = true
 depends = ["build"]
 extends = "runtime"
@@ -55,7 +55,9 @@ set -e
 for f in shell/*.zsh shell/layer/*.zsh shell/preview/*.zsh shell/adapters/*.zsh; do
   zsh -n "$f"
 done
+bash -n shell/entry.bash
 zsh shell/check.zsh
+bash shell/check.bash
 '''
 
 [tasks."shell:latency"]
@@ -233,13 +235,13 @@ run = "zsh tests/trace.zsh"
 description = "walk every journey in a model of each terminal, hold every terminal, Ghostty included, to the spec journeys.ts states, and the misses to tests/parity/facts.tsv and gaps.tsv; its --slots N lanes, four a core, start on the terminals by the time their walks take, and one whose terminal is done takes up the walks another has left; --shard k/N walks the kth of N shares of every walk, of about the same time each by the walk times --balance names, and fails unless it walked exactly its share and the N shares hold every walk once; --times writes the time each walk took, and off CI both name one file in /tmp that every run reads and adds to — `mise run parity [--update] [--only <terminal,…>] [--journey <id,…>] [--show <journey.label>] [-v] [--slots N] [--shard k/N] [--balance <tsv>] [--times <tsv>]`"
 depends = ["build", "bin:build"]
 wait_for = ["lint", "check", "test", "shell:check", "bin:check"]
-sources = ["**/*", "!tests/failures.tsv", "!**/node_modules/**", "!.git/**", "!.claude/**", "!.github/**", "!**/.DS_Store", "!site/**", "!docs/**", "!**/*.test.ts", "!AGENTS.md", "!CHANGELOG.md", "!CONTRIBUTING.md", "!README.md", "!SECURITY.md", "!.agents/**", "!.githooks/**", "!shell/check.zsh", "!tools/**", "!eslint.docs.config.ts"]
+sources = ["**/*", "!tests/failures.tsv", "!**/node_modules/**", "!.git/**", "!.claude/**", "!.github/**", "!**/.DS_Store", "!site/**", "!docs/**", "!**/*.test.ts", "!AGENTS.md", "!CHANGELOG.md", "!CONTRIBUTING.md", "!README.md", "!SECURITY.md", "!.agents/**", "!.githooks/**", "!shell/check.zsh", "!shell/check.bash", "!tools/**", "!eslint.docs.config.ts"]
 run = "zsh tests/parity/one.zsh bun tests/parity/run.ts"
 
 [tasks.costs]
 description = "the cost ratchet: what each action costs in the parity model of each terminal — the CLI runs it starts, the reload signals and profile switches it sends, the files it writes and the entries it makes in the folders the terminal watches — against tests/costs.tsv: more fails as a regression, fewer fails until --update locks it in — `mise run costs [--update] [--only <terminal,…>] [--show]`"
 depends = ["build", "bin:build"]
-sources = ["**/*", "!tests/failures.tsv", "!**/node_modules/**", "!.git/**", "!.claude/**", "!.github/**", "!**/.DS_Store", "!site/**", "!docs/**", "!**/*.test.ts", "!AGENTS.md", "!CHANGELOG.md", "!CONTRIBUTING.md", "!README.md", "!SECURITY.md", "!.agents/**", "!.githooks/**", "!shell/check.zsh", "!tools/**", "!eslint.docs.config.ts"]
+sources = ["**/*", "!tests/failures.tsv", "!**/node_modules/**", "!.git/**", "!.claude/**", "!.github/**", "!**/.DS_Store", "!site/**", "!docs/**", "!**/*.test.ts", "!AGENTS.md", "!CHANGELOG.md", "!CONTRIBUTING.md", "!README.md", "!SECURITY.md", "!.agents/**", "!.githooks/**", "!shell/check.zsh", "!shell/check.bash", "!tools/**", "!eslint.docs.config.ts"]
 run = "bun tests/costs.ts"
 
 [tasks.walk]
