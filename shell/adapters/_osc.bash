@@ -157,8 +157,6 @@ __tt_ssh_wrapped() { return 1; }
 
 __tt_greet() { __tt_announce; }
 
-__tt_greeted() { :; }
-
 __tt_trap() { __tt_trap_add; }
 
 __tt_prompted() { :; }
@@ -254,6 +252,8 @@ __tt_char() {
   [[ -n $REPLY ]]
 }
 
+__tt_pending() { { read -r -t 0 < /dev/tty; } 2> /dev/null; }
+
 __tt_waiting() {
   local part='' half=$'\e(\\[[0-?]*[ -/]*|[]P_^X][^\a\e]*\e?)?$'
   IFS= read -r -s -d '' -t 0.001 part
@@ -271,10 +271,7 @@ __tt_asked() {
   __tt_waiting
   while IFS= read -r -s -d "$end" -t 0.3 -p "$query" part; do
     query='' heard+=$part$end
-    if [[ $heard == *$'\e[0n'* ]]; then
-      [[ $1 != *$'\e[?1004h'* ]] || __tt_focus_answer
-      return 0
-    fi
+    [[ $heard != *$'\e[0n'* ]] || return 0
     [[ $heard != *$'\e[0' ]] || end=n
     (( ${#heard} < 16384 )) || return 0
   done
@@ -282,22 +279,12 @@ __tt_asked() {
   __tt_waiting
 }
 
-__tt_focus_answer() {
-  local wait=$TTHEME_FOCUS_WAIT
-  TTHEME_FOCUS_WAIT=0
-  [[ $wait != 0 && $heard != *$'\e['[IO]* ]] || return 0
-  IFS= read -r -s -N 3 -t "$wait" part
-  heard+=$part
-  [[ -z $part || $part == $'\e['[IO] ]] || __tt_waiting
-  [[ $heard != *$'\e['[IO]* ]] || TTHEME_FOCUS_WAIT=0.05
-}
-
 __tt_ask() {
   local heard='' saved=''
   REPLY=''
   (( ! BASH_SUBSHELL )) || return 1
   { : <> /dev/tty; } 2> /dev/null || return 1
-  (( TTHEME_RAW )) || ! read -r -t 0 < /dev/tty || return 1
+  (( TTHEME_RAW )) || ! __tt_pending || return 1
   if [[ ${2-} == steady ]] && (( ! TTHEME_RAW )); then
     saved=$(stty -g < /dev/tty 2> /dev/null && stty raw -echo < /dev/tty 2> /dev/null)
     [[ -n $saved ]] || return 1

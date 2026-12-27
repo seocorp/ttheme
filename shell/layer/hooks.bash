@@ -14,7 +14,22 @@ __tt_worn_shown() {
 
 __tt_sync() { ! __tt_worn_shown || __tt_reload; }
 
-__tt_focus_on() { ask+=$'\e[?1004h'; }
+__tt_carries() { __tt_editing && shopt -q promptvars && [[ -z ${STY-} || -n ${TMUX-} ]]; }
+
+__tt_line_opens() {
+  if [[ -v TTHEME_DRAWN ]]; then
+    [[ $TTHEME_LINE != *$'\e[?1004h'* ]] || TTHEME_REPORTING=1
+    TTHEME_LINE='' TTHEME_OPENING=''
+  fi
+  (( ! $1 )) || TTHEME_REPORTING=0
+  __tt_carries || return 0
+  TTHEME_LINE=$TTHEME_OPENING
+  (( ! TTHEME_FOCUS || TTHEME_REPORTING )) || [[ -n $TTHEME_TYPED ]] || __tt_pending || TTHEME_LINE+=$'\e[?1004h'
+  [[ -n $TTHEME_LINE ]] || return 0
+  TTHEME_LINE=$'\001'$TTHEME_LINE$'\e^\002\n\001\e\\\002'
+  unset TTHEME_DRAWN
+  [[ ${PS1-} == "$TTHEME_PS1"* ]] || PS1=$TTHEME_PS1${PS1//"$TTHEME_PS1"}
+}
 
 __tt_preexec() { printf '%s' "$TTHEME_HUSH"; }
 
@@ -223,24 +238,18 @@ __tt_line_init() {
   local -i ran=$TTHEME_RAN
   (( ! TTHEME_RECHECK )) || __tt_recheck
   (( ! ran )) || __tt_mend
+  __tt_line_opens "$ran"
   if (( ran )) || [[ -z $TTHEME_HUSH ]]; then
-    (( ! TTHEME_FOCUS )) || __tt_focus_on
     (( ! TTHEME_APPEARANCE || (! TTHEME_MODE_SYSTEM && ! TTHEME_APPEARANCE_RESETS) )) || __tt_appearance_on
     __tt_hush
     if [[ -n $ask ]] && __tt_ask "$ask"; then __tt_told "$REPLY"; fi
   fi
   __tt_wake_due
-  __tt_greeted
   __tt_notes
   [[ -z $TTHEME_TYPED ]] || __tt_typed
-  TTHEME_PROMPTED=${EPOCHREALTIME/[.,]}
 }
 
 __tt_told() {
-  case $1 in
-    *$'\e[I'*) __tt_focus ;;
-    *$'\e[O'*) __tt_blur ;;
-  esac
   case $1 in
     *$'\e[?997;1n'*) __tt_appearance_heard dark ;;
     *$'\e[?997;2n'*) __tt_appearance_heard light ;;

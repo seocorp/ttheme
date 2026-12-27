@@ -527,13 +527,18 @@ apart() {
 
 trailed() {
   local name=$1 REPLY
+  local -a drawn
   home $name off
   TRAILS=(${@:2})
   start $name
   upto '[[ $BUF == *TYPED_42* ]] && prompts && (( REPLY >= 2 ))' 5 $name || { fail "$name: no prompt within 5s"; return 1 }
   upto false 0.1 $name || :
-  repeat 120; do step $':\r' $name; done
-  [[ $BUF != *'^['* ]] || { fail "$name: an answer to the focus switch that trailed the status answer was echoed above the prompt"; return 1 }
+  repeat 40; do
+    drawn=("${(@ps:bench> :)BUF}")
+    zpty -w -n sh $':\r'
+    upto '(( ${#${(@ps:bench> :)BUF}} > ${#drawn} + 1 ))' 3 $name || { fail "$name: no prompt that read the answer to the focus switch"; return 1 }
+  done
+  [[ $BUF != *'^['* ]] || { fail "$name: an answer to the focus switch that came late was echoed at the prompt"; return 1 }
   TRAILS=()
   stop
 }
@@ -723,6 +728,7 @@ part() {
     trailed)
       trailed trailed 150
       trailed trailed-later none 5000 150
+      trailed trailed-slow 20000
       ;;
     split)
       split split

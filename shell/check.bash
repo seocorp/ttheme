@@ -366,8 +366,8 @@ typed '' $'told() { REPLY=; "$@"; echo "$REPLY"; }\ntold __tt_calm __tt_b64s a\n
 holds 'a tab whose LC_ALL names a locale this machine lacks' "$out" $'YQ==\na\n\na'
 typed 'vars=$(compgen -v | sort) functions=$(compgen -A function | sort)' $'comm -13 <(echo "$vars") <(compgen -v | sort) | grep -v "^TTHEME_\\|^BASH_\\|^COMP_\\|^FUNCNAME$\\|^LINENO$\\|^PIPESTATUS$\\|^functions$\\|^vars$\\|^PS0$\\|^PROMPT_COMMAND$\\|^_$\\|^REPLY$\\|^OPTIND$\\|^OLDPWD$\\|^COLUMNS$\\|^LINES$\\|^HIST"\ncomm -13 <(echo "$functions") <(compgen -A function | sort) | grep -v "^__tt_\\|^ttheme$"'
 holds 'the names the layer leaves in the shell' "$out" ''
-typed '' $'( sent=() heard=\'\' TTHEME_FOCUS_WAIT=0.002; read() { part=\'\'; while (( $# )); do [[ $1 != -p ]] || { sent+=("$2"); part=$\'\\e[0\'; }; shift; done; }; __tt_asked $\'\\e[?1004h\'; printf "%q\\n" "${sent[@]}" )'
-holds 'one question turns the report of the focus on and asks for the end of the answers' "$out" $'$\'\\E[?1004h\\E[5n\''
+typed '' $'( PS1="$ " TTHEME_FOCUS=1 TTHEME_REPORTING=0; __tt_editing() { :; }\nline() { __tt_line_opens "$1"; printf "%q " "${PS1@P}" "${PS1@P}"; echo; }\nline 0; line 0; line 1\n__tt_line_opens 1; PS1="> "; line 0\nshopt -u promptvars; PS1="$ "; __tt_line_opens 1; printf "%q\\n" "$PS1" )'
+holds 'the prompt turns the report of the focus on ahead of all it shows, once, again after a command, and later if nothing showed it' "$out" $'$\'\\001\\E[?1004h\\E^\\002\\n\\001\\E\\\\\\002$ \' \\$\\  \n\\$\\  \\$\\  \n$\'\\001\\E[?1004h\\E^\\002\\n\\001\\E\\\\\\002$ \' \\$\\  \n$\'\\001\\E[?1004h\\E^\\002\\n\\001\\E\\\\\\002> \' \\>\\  \n\\$\\ '
 
 lines=$'cd ~/work\necho "$TTHEME_PIN"\nttheme pins\ncd /\necho "[$TTHEME_PIN]"\nttheme use nosuchpalette 2>&1\nttheme help pin'
 typed '' "$lines"
@@ -383,8 +383,8 @@ opens() {
     __tt_started; __tt_prompts; TTHEME_RAN=1; __tt_prompts' bash "$data/ttheme.bash" 2>&1 | plain)
   holds "$1" "$out" "$2"
 }
-opens 'a new tab names its palette before it asks the terminal' $'named\nasked\nasked' ALACRITTY_WINDOW_ID=1
-opens 'a new WezTerm tab names its palette once, after the terminal has answered' $'asked\nnamed\nasked' WEZTERM_PANE=0
+opens 'a new tab names its palette and asks the terminal nothing' named ALACRITTY_WINDOW_ID=1
+opens 'a new WezTerm tab names its palette once and asks the terminal nothing' named WEZTERM_PANE=0
 
 for shell in bash fish; do
   printf '%s\n' '#!/bin/sh' 'echo "${0##*/} [$*]"' > "$root/$shell"
