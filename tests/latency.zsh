@@ -523,7 +523,7 @@ listed() {
   print -l 'set show-all-if-ambiguous on' 'set menu-complete-display-prefix on' 'TAB: menu-complete' > $WORK/$name/.inputrc
   TRAILS=(150)
   start $name
-  upto '[[ $BUF == *TYPED_42* ]] && prompts && (( REPLY >= 2 ))' 5 $name || { fail "$name: no prompt within 5s"; return 1 }
+  upto '[[ $BUF == *TYPED_42*$'"'"'\e[?1004h'"'"'*"bench> "*"bench> "* ]]' 5 $name || { fail "$name: no prompt that read the answer to the focus switch"; return 1 }
   BUF=""
   zpty -w -n sh $'ttheme \t'
   upto '[[ $BUF == *unpin*"bench> "* ]]' 3 $name || { fail "$name: the first Tab listed no commands"; return 1 }
@@ -588,8 +588,10 @@ split() {
   zpty -w -n sh $'\x13\e[O'
   upto false 0.1 $name || :
   BUF=""
-  stty cols 60 < $tty
+  stty cols 60 < $tty &
+  upto '[[ $(stty size < $tty) == *" 60" ]]' 2 $name || { fail "$name: the window never took its new size"; return 1 }
   zpty -w -n sh $'\x11'
+  wait
   upto '[[ $BUF == *"bench> echo half"* ]]' 2 $name || { fail "$name: a window resized as it lost the focus never drew the line being edited again"; return 1 }
   upto false 0.2 $name || :
   [[ $BUF != *TOP_42* ]] || { fail "$name: a window resized as it lost the focus drew the first line of a longer prompt a second time"; return 1 }
